@@ -17,27 +17,41 @@ namespace Dashboard.Controllers
             _context = context;
         }
 
-        // ✅ Ibalik mo ito kung na-delete mo
+        private List<Unit> GetAllStations()
+        {
+            return _context.Set<Unit>()
+                .FromSqlRaw(@"
+                    SELECT 
+                        CAST(StationID AS NVARCHAR(10)) AS UnitID, 
+                        Station AS UnitName 
+                    FROM Build_File.dbo.tbCoStation 
+                    ORDER BY Station ASC
+                ")
+                .ToList();
+        }
+
         public IActionResult GenerateQRCodePDF(string id)
         {
             var dispenser = _context.Dispensers
-                .Include(d => d.Unit)
-                .FirstOrDefault(d => d.DispenserID == id);
+                .FromSqlRaw(@"
+                    SELECT *
+                    FROM Dispensers
+                    WHERE DispenserID = {0}
+                ", id)
+                .FirstOrDefault();
 
             if (dispenser == null)
                 return NotFound();
 
-            // Generate QR code image
             var qrGenerator = new QRCodeGenerator();
             var qrCodeData = qrGenerator.CreateQrCode(dispenser.QRCodeURL, QRCodeGenerator.ECCLevel.Q);
             var pngQrCode = new PngByteQRCode(qrCodeData);
             byte[] qrImage = pngQrCode.GetGraphic(20);
 
-            // Generate PDF
             var doc = new QRDispenserDocument(
                 dispenser.DispenserID,
                 dispenser.Location,
-                dispenser.Unit?.UnitID.ToString() ?? "N/A",
+                dispenser.UnitID ?? "N/A",
                 dispenser.QRCodeImageBase64
             );
 
@@ -48,38 +62,63 @@ namespace Dashboard.Controllers
             return File(stream, "application/pdf", $"QR_{dispenser.DispenserID}.pdf");
         }
 
-
-
         public IActionResult Index(string? unitId, int unitPage = 1)
         {
             int pageSize = 10;
 
-            var dispensersQuery = _context.Dispensers.Include(d => d.Unit).AsQueryable();
+            var allUnits = GetAllStations();
 
-            if (!string.IsNullOrEmpty(unitId) && int.TryParse(unitId, out int parsedUnitId))
+            var dispensersQuery = _context.Dispensers
+                .FromSqlRaw("SELECT * FROM Dispensers")
+                .AsQueryable();
+
+            if (!string.IsNullOrEmpty(unitId))
             {
-                dispensersQuery = dispensersQuery.Where(d => d.UnitID == parsedUnitId);
-                ViewBag.FilteredUnitID = parsedUnitId;
-                ViewBag.FilteredUnitName = _context.Units.FirstOrDefault(u => u.UnitID == parsedUnitId)?.UnitName;
+                dispensersQuery = _context.Dispensers
+                    .FromSqlRaw(@"
+                        SELECT *
+                        FROM Dispensers
+                        WHERE UnitID = {0}
+                    ", unitId);
+                ViewBag.FilteredUnitID = unitId;
+                ViewBag.FilteredUnitName = allUnits.FirstOrDefault(u => u.UnitID == unitId)?.UnitName;
             }
 
-            // Units for pagination
-            var allUnits = _context.Units.OrderBy(u => u.UnitName).ToList();
             var pagedUnits = allUnits.Skip((unitPage - 1) * pageSize).Take(pageSize).ToList();
             int totalPages = (int)Math.Ceiling(allUnits.Count / (double)pageSize);
 
+            var totalDispensers = _context.Dispensers
+                .FromSqlRaw("SELECT * FROM Dispensers")
+                .Count();
+
+            var totalLogs = _context.DispenserLogs
+                .FromSqlRaw("SELECT * FROM DispenserLogs")
+                .Count();
+
+            var totalRefills = _context.DispenserLogs
+                .FromSqlRaw("SELECT * FROM DispenserLogs WHERE ActionTaken = 'Refill'")
+                .Count();
+
+            var totalChecks = _context.DispenserLogs
+                .FromSqlRaw("SELECT * FROM DispenserLogs WHERE ActionTaken = 'Check'")
+                .Count();
+
+            var totalReplacements = _context.DispenserLogs
+                .FromSqlRaw("SELECT * FROM DispenserLogs WHERE ActionTaken = 'Replace'")
+                .Count();
+
+            var recentLogs = _context.DispenserLogs
+                .FromSqlRaw("SELECT TOP 10 * FROM DispenserLogs ORDER BY DateTime DESC")
+                .ToList();
+
             var viewModel = new DashboardViewModel
             {
-                TotalDispensers = _context.Dispensers.Count(),
-                TotalLogs = _context.DispenserLogs.Count(),
-                TotalRefills = _context.DispenserLogs.Count(l => l.ActionTaken == "Refill"),
-                TotalChecks = _context.DispenserLogs.Count(l => l.ActionTaken == "Check"),
-                TotalReplacements = _context.DispenserLogs.Count(l => l.ActionTaken == "Replace"),
-                RecentLogs = _context.DispenserLogs
-                    .Include(l => l.Dispenser)
-                    .OrderByDescending(l => l.DateTime)
-                    .Take(10)
-                    .ToList(),
+                TotalDispensers = totalDispensers,
+                TotalLogs = totalLogs,
+                TotalRefills = totalRefills,
+                TotalChecks = totalChecks,
+                TotalReplacements = totalReplacements,
+                RecentLogs = recentLogs,
                 Dispensers = dispensersQuery.ToList(),
                 Units = pagedUnits
             };
@@ -90,34 +129,38 @@ namespace Dashboard.Controllers
             return View(viewModel);
         }
 
-        public IActionResult DispensersList(int unitId)
+        public IActionResult DispensersList(string unitId)
         {
-            var unit = _context.Units.FirstOrDefault(u => u.UnitID == unitId);
+            var allUnits = GetAllStations();
+            var unit = allUnits.FirstOrDefault(u => u.UnitID == unitId);
+
             var dispensers = _context.Dispensers
-                .Where(d => d.UnitID == unitId)
-                .Include(d => d.Unit)
+                .FromSqlRaw(@"
+                    SELECT *
+                    FROM Dispensers
+                    WHERE UnitID = {0}
+                ", unitId)
                 .ToList();
 
             var viewModel = new DashboardViewModel
             {
                 Dispensers = dispensers,
-                Units = _context.Units.ToList(), // Optional: if you still need Units
+                Units = allUnits
             };
 
             ViewBag.FilteredUnitName = unit?.UnitName;
             ViewBag.FilteredUnitID = unit?.UnitID;
 
-            return View(viewModel); // 👈 View file must be named `DispensersList.cshtml`
+            return View(viewModel);
         }
-
 
         public IActionResult GetDispenserLogs()
         {
-            var dispenserLogs = _context.Dispensers.ToList(); // Replace with your actual DB context
+            var dispenserLogs = _context.Dispensers
+                .FromSqlRaw("SELECT * FROM Dispensers")
+                .ToList();
+
             return PartialView("_DispenserLogsPartial", dispenserLogs);
         }
-
-
-
     }
 }

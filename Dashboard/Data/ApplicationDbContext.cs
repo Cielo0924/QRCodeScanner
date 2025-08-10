@@ -17,18 +17,23 @@ namespace Dashboard.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<Unit>()
+                .ToTable("tbCoStation", "Build_File") // table name + schema
+                .HasKey(u => u.UnitID); // adjust key property name
+
             modelBuilder.Entity<Dispenser>()
                 .HasKey(d => d.DispenserID);
 
-            modelBuilder.Entity<DispenserLog>()
-                .HasOne(dl => dl.Dispenser)
-                .WithMany()
-                .HasForeignKey(dl => dl.DispenserID);
+            modelBuilder.Entity<Dispenser>()
+                .Property(d => d.DispenserID)
+                .ValueGeneratedNever();
 
             modelBuilder.Entity<Dispenser>()
-                .HasOne(d => d.Unit)
-                .WithMany()
-                .HasForeignKey(d => d.UnitID);
+                .ToTable(tb =>
+                {
+                    tb.HasTrigger("trg_CheckUnitID");
+                });
         }
+
     }
 }

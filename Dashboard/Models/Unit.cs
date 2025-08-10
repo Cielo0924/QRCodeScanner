@@ -1,8 +1,10 @@
-﻿namespace Dashboard.Models
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Dashboard.Models
 {
     public class Unit
     {
-        public int UnitID { get; set; }
+        public string UnitID { get; set; }
         public string UnitName { get; set; }
     }
 }

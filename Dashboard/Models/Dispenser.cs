@@ -1,10 +1,15 @@
-﻿namespace Dashboard.Models
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Dashboard.Models
 {
     public class Dispenser
     {
         public string DispenserID { get; set; }
+        [NotMapped]
+        public string? StationID { get; set; }
+
         public string Location { get; set; }
-        public int UnitID { get; set; }
+        public string UnitID { get; set; }
         public string? QRCodeURL { get; set; } 
         public bool IsActive { get; set; }
         public DateTime DateAdded { get; set; }

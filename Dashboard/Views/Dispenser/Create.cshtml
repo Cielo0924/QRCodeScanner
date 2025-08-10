@@ -43,7 +43,7 @@
                                 <span class="input-group-text hospital-input-group-text">
                                     <i class="fas fa-location-dot"></i>
                                 </span>
-                                <input asp-for="Location" class="form-control hospital-input" placeholder="Enter dispenser location" required />
+                                <input asp-for="Location" id="locationInput" class="form-control hospital-input" placeholder="Enter dispenser location" required />
                             </div>
                             <span asp-validation-for="Location" class="text-danger hospital-error"></span>
                         </div>
@@ -198,41 +198,43 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
-
     <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const dispenserInput = document.getElementById("dispenserIdInput");
-            const unitDisplay = document.getElementById("unitDisplay");
-            const unitIdInput = document.getElementById("unitIdInput");
+                const units = @Html.Raw(ViewBag.UnitMap);
 
-            // This is the map passed from controller: [{ UnitID: 1, UnitName: 'ER' }, ...]
-            const unitMap = @Html.Raw(ViewBag.UnitMap);
+        document.getElementById("dispenserIdInput").addEventListener("input", function () {
+            const dispenserId = this.value.trim();
 
-            dispenserInput.addEventListener("input", function () {
-                const value = dispenserInput.value.trim();
-                const prefix = value.split("-")[0].toUpperCase();
+            if (dispenserId.length === 0) {
+                document.getElementById("unitIdInput").value = "";
+                document.getElementById("unitDisplay").value = "";
+                // Don't clear location to respect manual edits
+                return;
+            }
 
-                const match = unitMap.find(u => u.UnitName === prefix);
-                if (match) {
-                    unitDisplay.value = match.UnitName;
-                    unitIdInput.value = match.UnitID;
-                } else {
-                    unitDisplay.value = "";
-                    unitIdInput.value = "";
+            const stationPrefix = dispenserId.split("-")[0];
+            if (!stationPrefix) {
+                document.getElementById("unitIdInput").value = "";
+                document.getElementById("unitDisplay").value = "";
+                return;
+            }
+
+            const match = units.find(u => u.UnitID.toUpperCase() === stationPrefix.toUpperCase());
+            if (match) {
+                document.getElementById("unitIdInput").value = match.UnitID;
+                document.getElementById("unitDisplay").value = match.UnitID;
+
+                // Auto-fill Location only if it's empty
+                const locationInput = document.getElementById("locationInput");
+                if (locationInput.value.trim() === "") {
+                    locationInput.value = match.UnitName;
                 }
-            });
-
-            // Form validation styling
-            const forms = document.querySelectorAll('.needs-validation');
-            Array.prototype.slice.call(forms).forEach(function (form) {
-                form.addEventListener('submit', function (event) {
-                    if (!form.checkValidity()) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                    }
-                    form.classList.add('was-validated');
-                }, false);
-            });
+            } else {
+                document.getElementById("unitIdInput").value = "";
+                document.getElementById("unitDisplay").value = "";
+                document.getElementById("locationInput").value = "";
+            }
         });
+
+
     </script>
 }

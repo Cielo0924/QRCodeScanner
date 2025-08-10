@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 
@@ -21,36 +22,69 @@ namespace Dashboard.Controllers
         [HttpGet]
         public IActionResult Create()
         {
-            var units = _context.Units
-                .Select(u => new { u.UnitID, u.UnitName })
+            var units = _context.Set<Unit>()
+                .FromSqlRaw(@"
+            SELECT 
+                CAST(StationID AS NVARCHAR(10)) AS UnitID,
+                Station AS UnitName
+            FROM Build_File.dbo.tbCoStation
+        ")
+                .OrderBy(u => u.UnitName)
                 .ToList();
 
             ViewBag.UnitMap = System.Text.Json.JsonSerializer.Serialize(units);
+
             return View();
         }
+
 
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Dispenser dispenser)
         {
-            if (_context.Dispensers.Any(d => d.DispenserID == dispenser.DispenserID))
+            if (!string.IsNullOrEmpty(dispenser.UnitID))
             {
-                TempData["Error"] = "Dispenser already exists.";
-                ViewBag.UnitList = _context.Units
-                    .Select(u => new SelectListItem
-                    {
-                        Value = u.UnitID.ToString(),
-                        Text = u.UnitName
-                    })
+
+                if (_context.Dispensers.Any(d => d.DispenserID == dispenser.DispenserID))
+                {
+                    TempData["Error"] = "Dispenser already exists.";
+                    return View(dispenser);  // Show error sa user, huwag mag-save
+                }
+
+                // Normalize the UnitID
+                var normalizedUnitID = dispenser.UnitID.Trim();
+
+                var units = _context.Set<Unit>()
+                    .FromSqlRaw(@"
+            SELECT CAST(StationID AS NVARCHAR(10)) AS UnitID,
+                   Station AS UnitName
+            FROM Build_File.dbo.tbCoStation
+        ")
                     .ToList();
 
+                var unitExists = units.Any(u => string.Equals(u.UnitID.Trim(), normalizedUnitID, StringComparison.OrdinalIgnoreCase));
+                if (!unitExists)
+                {
+                    TempData["Error"] = "Invalid Station/Unit.";
+                    return View(dispenser);
+                }
+
+                dispenser.UnitID = normalizedUnitID; // Ensure trimmed value is saved
+            }
+            else
+            {
+                TempData["Error"] = "UnitID is required.";
                 return View(dispenser);
             }
 
+
+
+
+
             dispenser.IsActive = true;
             dispenser.DateAdded = DateTime.Now;
-            dispenser.LastRefill ="Not Checked yet";
+            dispenser.LastRefill = "Not Checked yet";
 
             _context.Dispensers.Add(dispenser);
             await _context.SaveChangesAsync();
@@ -97,8 +131,17 @@ namespace Dashboard.Controllers
                 return RedirectToAction("Create");
             }
 
+            var units = _context.Set<Unit>()
+                .FromSqlRaw(@"
+            SELECT 
+                CAST(StationID AS NVARCHAR(10)) AS UnitID,
+                Station AS UnitName
+            FROM Build_File.dbo.tbCoStation
+        ")
+                .ToList();
+
+            // ✅ Query the dispenser here
             var dispenser = _context.Dispensers
-                .Include(d => d.Unit)
                 .FirstOrDefault(d => d.DispenserID == dispenserId);
 
             if (dispenser == null)
@@ -107,9 +150,12 @@ namespace Dashboard.Controllers
                 return RedirectToAction("Create");
             }
 
+            ViewBag.Units = units;
             ViewBag.Dispenser = dispenser;
+
             return View();
         }
+
 
         [HttpGet]
         public IActionResult Details(string id)
@@ -117,9 +163,31 @@ namespace Dashboard.Controllers
             if (string.IsNullOrEmpty(id))
                 return BadRequest();
 
-            var dispenser = _context.Dispensers
-                .Include(d => d.Unit)
-                .FirstOrDefault(d => d.DispenserID == id);
+var dispenser = _context.Dispensers
+    .FromSqlRaw(@"
+        SELECT d.*, 
+               u.UnitID, 
+               u.UnitName
+        FROM Dispensers d
+        LEFT Jvar dispenser = _context.Set<DispenserWithUnitViewModel>()
+    .FromSqlRaw(@""
+        SELECT d.DispenserID,
+               d.Location,
+               d.UnitID,
+               d.QRCodeImageBase64,
+               u.UnitName
+        FROM Dispensers d
+        LEFT JOIN Units u ON d.UnitID = u.UnitID
+        WHERE d.DispenserID = {0}
+    "", id)
+    .FirstOrDefault();
+OIN Units u ON d.UnitID = u.UnitID
+        WHERE d.DispenserID = {0}
+    ", id)
+    .AsEnumerable() // para iwas tracking conflict sa EF
+    .FirstOrDefault();
+
+
 
             if (dispenser == null)
                 return NotFound();
