@@ -27,6 +27,7 @@
                     <form asp-controller="DispenserLogs" asp-action="SubmitLog" method="post" class="needs-validation" novalidate>
                         <input type="hidden" asp-for="DispenserID" value="@dispenser.DispenserID" />
 
+                        <!-- Date & Time -->
                         <div class="hospital-log-section mb-4">
                             <div class="hospital-section-header">
                                 <i class="fas fa-calendar-check me-2"></i>Date & Time
@@ -40,6 +41,7 @@
                             </div>
                         </div>
 
+                        <!-- Staff Info -->
                         <div class="hospital-log-section mb-4">
                             <div class="hospital-section-header">
                                 <i class="fas fa-user-nurse me-2"></i>Staff Information
@@ -56,35 +58,48 @@
                             </div>
                         </div>
 
+                        <!-- Select Action -->
                         <div class="hospital-log-section mb-4">
-                            <div class="hospital-section-header">
-                                <i class="fas fa-tasks me-2"></i>Maintenance Action
+                            <label class="form-label hospital-label">Select Action</label>
+                            <select id="actionSelect" asp-for="ActionTaken" class="form-select hospital-input" required>
+                                <option value="">-- Select Action --</option>
+                                <option value="Refill">Refill</option>
+                                <option value="Check">Check</option>
+                                <option value="Replace">Replace</option>
+                            </select>
+
+                            <!-- Replace Options -->
+                            <div class="hospital-log-section mt-3" id="replaceOptions" style="display: none;">
+                                <label class="form-label d-block">Select Volume (required):</label>
+
+                                <!-- 1 Liter -->
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="checkbox1L" value="1L">
+                                    <label class="form-check-label" for="checkbox1L">1 Liter</label>
+                                </div>
+
+                                <!-- 500ml -->
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="checkbox500ml" value="500ml">
+                                    <label class="form-check-label" for="checkbox500ml">500 ml</label>
+                                </div>
+
+                                <!-- Error -->
+                                <div class="text-danger mt-1" id="volumeError" style="display:none;">
+                                    Please select one volume when replacing.
+                                </div>
                             </div>
-                            <div class="mt-2">
-                                <label asp-for="ActionTaken" class="form-label hospital-label">Select Action</label>
-                                <div class="input-group">
-                                    <span class="input-group-text hospital-input-group-text">
-                                        <i class="fas fa-cogs"></i>
-                                    </span>
-                                    <select asp-for="ActionTaken" class="form-select hospital-input" required>
-                                        <option value="">-- Select Action --</option>
-                                        <option value="Refill">
-                                            <i class="fas fa-fill-drip me-2"></i>Refill
-                                        </option>
-                                        <option value="Check">
-                                            <i class="fas fa-clipboard-check me-2"></i>Check
-                                        </option>
-                                        <option value="Replace">
-                                            <i class="fas fa-exchange-alt me-2"></i>Replace
-                                        </option>
-                                    </select>
-                                </div>
-                                <div class="hospital-action-preview mt-2" id="actionPreview">
-                                    <span class="text-muted">No action selected</span>
-                                </div>
+
+                            <!-- Hidden binded field -->
+                            <input type="hidden" asp-for="Volume" id="selectedVolume" />
+
+                            <!-- Preview -->
+                            <div class="hospital-action-preview mt-2" id="actionPreview">
+                                <span class="text-muted">No action selected</span>
                             </div>
                         </div>
 
+                        <!-- Additional Notes -->
                         <div class="hospital-log-section mb-4">
                             <div class="hospital-section-header">
                                 <i class="fas fa-comment-medical me-2"></i>Additional Notes
@@ -172,24 +187,23 @@
             border-radius: 12px;
             border: none;
             overflow: hidden;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            transition: 0.3s ease;
         }
 
             .hospital-card:hover {
                 transform: translateY(-5px);
-                box-shadow: 0 15px 30px rgba(26, 111, 201, 0.15);
+                box-shadow: 0 15px 30px rgba(26,111,201,0.15);
             }
 
         .hospital-card-header {
-            background: linear-gradient(135deg, var(--hospital-primary), var(--hospital-primary-dark));
+            background: linear-gradient(135deg,var(--hospital-primary),var(--hospital-primary-dark));
             color: white;
             padding: 1.5rem;
-            border-bottom: none;
         }
 
         .hospital-dispenser-icon {
             font-size: 2rem;
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(255,255,255,0.2);
             width: 60px;
             height: 60px;
             border-radius: 50%;
@@ -199,15 +213,15 @@
         }
 
         .hospital-location {
-            opacity: 0.9;
-            font-size: 0.95rem;
+            opacity: .9;
+            font-size: .95rem;
         }
 
         .hospital-log-section {
-            background-color: white;
+            background: white;
             border-radius: 10px;
             padding: 1.25rem;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
             border: 1px solid var(--hospital-border);
         }
 
@@ -215,47 +229,31 @@
             color: var(--hospital-primary-dark);
             font-weight: 600;
             font-size: 1.1rem;
-            padding-bottom: 0.5rem;
             border-bottom: 2px solid var(--hospital-primary-light);
+            margin-bottom: .5rem;
         }
 
         .hospital-label {
             font-weight: 600;
             color: var(--hospital-primary-dark);
-            margin-bottom: 0.5rem;
         }
 
         .hospital-input {
             border: 1px solid var(--hospital-border);
             border-radius: 8px;
-            padding: 0.75rem 1rem;
-            transition: all 0.3s ease;
+            padding: .75rem 1rem;
+            transition: all .3s ease;
         }
 
             .hospital-input:focus {
                 border-color: var(--hospital-accent);
-                box-shadow: 0 0 0 0.25rem rgba(26, 111, 201, 0.15);
+                box-shadow: 0 0 0 .25rem rgba(26,111,201,.15);
             }
-
-        .form-select.hospital-input {
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%231a6fc9' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
-            background-repeat: no-repeat;
-            background-position: right 0.75rem center;
-            background-size: 16px 12px;
-        }
-
-        .hospital-input-group-text {
-            background-color: var(--hospital-primary-light);
-            border: 1px solid var(--hospital-border);
-            color: var(--hospital-primary);
-            border-radius: 8px 0 0 8px !important;
-        }
 
         .hospital-action-preview {
             background-color: var(--hospital-primary-light);
             border-radius: 8px;
-            padding: 0.75rem 1rem;
+            padding: .75rem 1rem;
             min-height: 50px;
         }
 
@@ -263,15 +261,15 @@
             background-color: var(--hospital-success);
             border: none;
             font-weight: 600;
-            letter-spacing: 0.5px;
-            transition: all 0.3s ease;
+            letter-spacing: .5px;
             border-radius: 8px;
+            transition: .3s;
         }
 
             .hospital-btn-submit:hover {
                 background-color: #218838;
                 transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(40, 167, 69, 0.25);
+                box-shadow: 0 4px 12px rgba(40,167,69,.25);
             }
 
         .hospital-modal {
@@ -291,29 +289,6 @@
         .hospital-modal-error .hospital-modal-icon {
             color: var(--hospital-danger);
         }
-
-        .hospital-modal-title {
-            color: var(--hospital-primary-dark);
-            margin-bottom: 1rem;
-        }
-
-        .hospital-btn-primary {
-            background-color: var(--hospital-primary);
-            border: none;
-        }
-
-        .hospital-btn-danger {
-            background-color: var(--hospital-danger);
-            border: none;
-        }
-
-        .hospital-btn-primary:hover {
-            background-color: var(--hospital-primary-dark);
-        }
-
-        .hospital-btn-danger:hover {
-            background-color: #c82333;
-        }
     </style>
 }
 
@@ -321,36 +296,66 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // Update action preview when dropdown changes
-            const actionSelect = document.querySelector('select[name="ActionTaken"]');
+        document.addEventListener("DOMContentLoaded", function () {
+            const actionSelect = document.getElementById('actionSelect');
+            const replaceOptions = document.getElementById('replaceOptions');
             const actionPreview = document.getElementById('actionPreview');
+            const volumeError = document.getElementById('volumeError');
+            const selectedVolumeInput = document.getElementById('selectedVolume');
 
-            actionSelect.addEventListener('change', () => {
-                const selectedAction = actionSelect.value;
-                if (selectedAction) {
-                    actionPreview.innerHTML = `
-                        <strong>Selected Action:</strong>
-                        <span class="text-primary">${selectedAction}</span>
-                        <i class="fas fa-${getActionIcon(selectedAction)} ms-2"></i>
-                    `;
+            const checkbox1L = document.getElementById('checkbox1L');
+            const checkbox500ml = document.getElementById('checkbox500ml');
+
+            function resetVolumeSelection() {
+                checkbox1L.checked = false;
+                checkbox500ml.checked = false;
+                selectedVolumeInput.value = "";
+                volumeError.style.display = "none";
+            }
+
+            function handleCheckboxChange(changed, other) {
+                if (changed.checked) {
+                    other.checked = false;
+                    selectedVolumeInput.value = changed.value;
+                    volumeError.style.display = "none";
                 } else {
-                    actionPreview.innerHTML = '<span class="text-muted">No action selected</span>';
-                }
-            });
-
-            function getActionIcon(action) {
-                switch(action) {
-                    case 'Refill': return 'fill-drip';
-                    case 'Check': return 'clipboard-check';
-                    case 'Replace': return 'exchange-alt';
-                    default: return 'tasks';
+                    selectedVolumeInput.value = "";
                 }
             }
 
-            // Form validation
+            checkbox1L.addEventListener('change', () => handleCheckboxChange(checkbox1L, checkbox500ml));
+            checkbox500ml.addEventListener('change', () => handleCheckboxChange(checkbox500ml, checkbox1L));
+
+            actionSelect.addEventListener('change', function () {
+                const selectedAction = this.value;
+                const currentDate = new Date().toLocaleString();
+
+                if (!selectedAction) {
+                    actionPreview.innerHTML = '<span class="text-muted">No action selected</span>';
+                    replaceOptions.style.display = 'none';
+                    resetVolumeSelection();
+                    return;
+                }
+
+                actionPreview.innerHTML = `<strong>${selectedAction}</strong> selected on <em>${currentDate}</em>`;
+
+                if (selectedAction === "Replace") {
+                    replaceOptions.style.display = 'block';
+                } else {
+                    replaceOptions.style.display = 'none';
+                    resetVolumeSelection();
+                }
+            });
+
+            // Validation for Replace action
             const form = document.querySelector('.needs-validation');
             form.addEventListener('submit', function(event) {
+                if (actionSelect.value === "Replace" && !selectedVolumeInput.value) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    volumeError.style.display = "block";
+                    return;
+                }
                 if (!form.checkValidity()) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -358,17 +363,13 @@
                 form.classList.add('was-validated');
             }, false);
 
-            // Show modal if there's a message
+            // Show modal if success/error
             const hasMessage = '@TempData["Success"]' || '@TempData["Error"]';
             if (hasMessage.trim() !== '') {
                 const feedbackModal = new bootstrap.Modal(document.getElementById('feedbackModal'));
                 feedbackModal.show();
-
-                // Auto-close modal after 3 seconds only for success
                 if ('@TempData["Success"]') {
-                    setTimeout(() => {
-                        feedbackModal.hide();
-                    }, 3000);
+                    setTimeout(() => { feedbackModal.hide(); }, 3000);
                 }
             }
         });

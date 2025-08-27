@@ -20,6 +20,7 @@ namespace Dashboard.Models
 
         public string? Remarks { get; set; }
 
+        [Required]
         public DateTime DateTime { get; set; } = DateTime.Now;
 
         public bool ReviewedByIPCU { get; set; } = false;
@@ -29,5 +30,8 @@ namespace Dashboard.Models
         // Navigation property (optional, but helpful for Include())
         [ForeignKey(nameof(DispenserID))]
         public virtual Dispenser? Dispenser { get; set; }
+
+        // ✅ Nullable: Only required when ActionTaken == "Replace"
+        public string? Volume { get; set; }
     }
 }

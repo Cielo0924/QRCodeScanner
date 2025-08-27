@@ -12,14 +12,19 @@
         public int MaintenanceDispensers { get; set; }
         public int TodaysLogs { get; set; }
         public int ThisWeeksLogs { get; set; }
-        public string Status { get; set; } // "Active", "Maintenance", etc.
+        public string Status { get; set; } 
+        public string Unit { get; set; }
 
-        public List<DispenserLog> RecentLogs { get; set; }
+        // ✅ Chart Data
+        public List<string> ChartLabels { get; set; } = new();
+        public List<int> ChartData { get; set; } = new();
 
-        // ✅ Add this line
+        // For table
+        public List<DispenserLog> RecentLogs { get; set; } = new();
         public List<Unit> Units { get; set; }
 
         public List<Dispenser> Dispensers { get; set; }
+
     }
 
 

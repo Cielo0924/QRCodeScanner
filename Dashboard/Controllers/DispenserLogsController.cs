@@ -1,8 +1,6 @@
 ﻿using Dashboard.Data;
 using Dashboard.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace Dashboard.Controllers
 {
@@ -15,7 +13,7 @@ namespace Dashboard.Controllers
             _context = context;
         }
 
-        // STEP 1: Show verify staff code page
+        // STEP 1: Verify staff
         [HttpGet]
         public IActionResult VerifyStaff(string dispenserId)
         {
@@ -30,23 +28,20 @@ namespace Dashboard.Controllers
             if (string.IsNullOrEmpty(dispenserId))
                 return NotFound("Dispenser ID is required.");
 
-            var allowedCodes = new List<string> { "MJ", "ST-001", "AC-02" }; // allowed staff codes
+            var allowedCodes = new List<string> { "MJ", "ST-001", "AC-02" };
 
             if (allowedCodes.Contains(staffCode.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 HttpContext.Session.SetString("VerifiedStaffCode", staffCode);
-                return RedirectToAction("LogForm", new { dispenserId = dispenserId });
+                return RedirectToAction("LogForm", new { dispenserId });
             }
-            else
-            {
-                TempData["Error"] = "Invalid staff code. Please try again.";
-                ViewBag.DispenserID = dispenserId; // preserve ID for the view
-                return View("VerifyStaff"); // stay on same view
-            }
+
+            TempData["Error"] = "Invalid staff code. Please try again.";
+            ViewBag.DispenserID = dispenserId;
+            return View("VerifyStaff");
         }
 
-
-        // STEP 2: Show log form if session contains verified code
+        // STEP 2: Show log form
         [HttpGet]
         public IActionResult LogForm(string dispenserId)
         {
@@ -59,16 +54,25 @@ namespace Dashboard.Controllers
 
             var code = HttpContext.Session.GetString("VerifiedStaffCode");
             if (string.IsNullOrEmpty(code))
-                return RedirectToAction("VerifyStaff", new { dispenserId }); // 🔐 force verification
+                return RedirectToAction("VerifyStaff", new { dispenserId });
 
             ViewBag.Dispenser = dispenser;
-            return View(new DispenserLog { DispenserID = dispenserId, StaffName = code });
+            return View(new DispenserLog
+            {
+                DispenserID = dispenserId,
+                StaffName = code
+            });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult SubmitLog(DispenserLog log)
         {
+            if (log.ActionTaken == "Replace" && string.IsNullOrEmpty(log.Volume))
+            {
+                ModelState.AddModelError("Volume", "Please select a volume when replacing.");
+            }
+
             if (!ModelState.IsValid)
             {
                 ViewBag.Dispenser = _context.Dispensers.FirstOrDefault(d => d.DispenserID == log.DispenserID);
@@ -76,26 +80,24 @@ namespace Dashboard.Controllers
             }
 
             log.DateTime = DateTime.Now;
+
             _context.DispenserLogs.Add(log);
             _context.SaveChanges();
 
-            // ✅ Store success message in TempData
             TempData["Success"] = "Log entry submitted successfully!";
             TempData["DispenserID"] = log.DispenserID;
 
-            HttpContext.Session.Remove("VerifiedStaffCode"); // Optional: Clear session
+            HttpContext.Session.Remove("VerifiedStaffCode");
 
             return RedirectToAction("LogSuccess");
         }
 
-        [HttpGet]
+        // STEP 3: Success Page
         public IActionResult LogSuccess()
         {
             ViewBag.DispenserID = TempData["DispenserID"];
+            ViewBag.Message = TempData["Success"];
             return View();
         }
-
-
     }
-
 }

@@ -2,6 +2,8 @@
 using Dashboard.Document;
 using Dashboard.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 using QuestPDF.Fluent;
@@ -11,10 +13,12 @@ namespace Dashboard.Controllers
     public class DashboardController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IConfiguration _configuration;
 
-        public DashboardController(ApplicationDbContext context)
+        public DashboardController(ApplicationDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _configuration = configuration;
         }
 
         // ✅ Ibalik mo ito kung na-delete mo
@@ -113,10 +117,75 @@ namespace Dashboard.Controllers
 
         public IActionResult GetDispenserLogs()
         {
-            var dispenserLogs = _context.Dispensers.ToList(); // Replace with your actual DB context
+            var dispenserLogs = _context.Dispensers.ToList(); 
             return PartialView("_DispenserLogsPartial", dispenserLogs);
         }
 
+        private List<SelectListItem> GetUnits()
+        {
+            var unitList = new List<SelectListItem>();
+            string connectionString = _configuration.GetConnectionString("DefaultConnection");
+
+            using (SqlConnection conn = new SqlConnection(connectionString))
+            {
+                conn.Open();
+                string query = "SELECT DISTINCT UnitName FROM Units WHERE UnitName IS NOT NULL";
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            string unitName = reader["UnitName"].ToString();
+                            unitList.Add(new SelectListItem
+                            {
+                                Text = unitName,
+                                Value = unitName
+                            });
+                        }
+                    }
+                }
+            }
+
+            return unitList;
+        }
+
+        public IActionResult Summary(string? unitName)
+        {
+            ViewBag.UnitList = GetUnits();
+
+            var logsQuery = _context.DispenserLogs
+                .Include(l => l.Dispenser)
+                .ThenInclude(d => d.Unit)
+                .AsQueryable();
+
+            // ✅ Filter by unit if selected
+            if (!string.IsNullOrEmpty(unitName))
+            {
+                logsQuery = logsQuery.Where(l => l.Dispenser.Unit.UnitName == unitName);
+                ViewBag.SelectedUnit = unitName;
+            }
+
+            // ✅ Group data for charts (Replace count by Volume)
+            var volumeGroups = logsQuery
+                .Where(l => l.ActionTaken == "Replace" && l.Volume != null)
+                .GroupBy(l => l.Volume)
+                .Select(g => new { Volume = g.Key, Count = g.Count() })
+                .ToList();
+
+            var viewModel = new DashboardViewModel
+            {
+                ChartLabels = volumeGroups.Select(v => v.Volume).ToList(),
+                ChartData = volumeGroups.Select(v => v.Count).ToList(),
+
+                RecentLogs = logsQuery
+                    .OrderByDescending(l => l.DateTime)
+                    .Take(10)
+                    .ToList()
+            };
+
+            return View(viewModel);
+        }
 
 
     }
